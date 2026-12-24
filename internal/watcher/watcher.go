@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/loykin/freader/internal/file_tracker"
@@ -26,6 +27,7 @@ type Watcher struct {
 	removeCallback       func(id string)
 	stopCh               chan struct{}
 	doneCh               chan struct{} // Signal when goroutine has finished
+	started              atomic.Bool   // Set by Start; doneCh is only ever closed once started
 	fileManager          *file_tracker.FileTracker
 	exclude              []string
 	include              []string
@@ -114,6 +116,7 @@ func (w *Watcher) computeFileID(p string, info fs.FileInfo) (string, bool) {
 }
 
 func (w *Watcher) Start() {
+	w.started.Store(true)
 	ticker := time.NewTicker(w.interval)
 
 	go func() {
@@ -145,9 +148,13 @@ func (w *Watcher) Stop() {
 	}
 }
 
-// StopAndWait stops the watcher and waits for the goroutine to finish
+// StopAndWait stops the watcher and waits for the goroutine to finish.
+// It returns immediately if the watcher was never started.
 func (w *Watcher) StopAndWait() {
 	w.Stop()
+	if !w.started.Load() {
+		return
+	}
 	<-w.doneCh // Wait for goroutine to finish
 }
 

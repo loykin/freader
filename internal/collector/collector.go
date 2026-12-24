@@ -240,8 +240,8 @@ func (c *Collector) Stop() {
 	// Wait for all workers to finish
 	c.workerWg.Wait()
 
-	// Stop the watcher
-	c.watcher.Stop()
+	// Stop the watcher and wait for it: its callbacks use the offset store closed below
+	c.watcher.StopAndWait()
 
 	// Close the offset store if it exists
 	if c.offsetDB != nil {

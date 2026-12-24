@@ -333,9 +333,11 @@ func (t *TailReader) cleanup() {
 
 	// Return buffer to pool for reuse instead of setting to nil
 	if t.buf != nil {
-		// Reset the buffer length but keep capacity for reuse
-		t.buf = t.buf[:0]
-		bufferPool.Put(&t.buf)
+		// Reset the buffer length but keep capacity for reuse.
+		// Pool the address of a local copy, never &t.buf: this reader may be opened again
+		// while the pool still holds the pointer, and another reader would share its buffer.
+		buf := t.buf[:0]
+		bufferPool.Put(&buf)
 		t.buf = nil
 	}
 }
